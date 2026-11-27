@@ -22,7 +22,13 @@ class FirebaseMedioRemoto(
         miniatura: ByteArray?,
     ): Result<RutasRemotas> = ejecutarRemoto {
         val rutas = RutasStorage.de(medio, miniatura)
-        val metadatos = StorageMetadata.Builder().setContentType(medio.contentType).build()
+        // cacheControl: los objetos son inmutables (regla S4), así que el navegador y el
+        // CDN pueden cachearlos un año. Sin la cabecera, cada visita al panel vuelve a
+        // descargar miniaturas y originales (P1 del plan de rendimiento del panel).
+        val metadatos = StorageMetadata.Builder()
+            .setContentType(medio.contentType)
+            .setCacheControl(CACHE_CONTROL)
+            .build()
         // S4: `storage.rules` hace las rutas create-only (una vez escrito, el blob es
         // inmutable). El reintento idempotente (PLAN §5.4) ya no "sobrescribe": se
         // sube CONTRA LA AUSENCIA del objeto. Si el blob ya está —un reintento tras
@@ -33,7 +39,14 @@ class FirebaseMedioRemoto(
         // original sea WebP, o al revés. RutasStorage solo le da ruta si el tipo se reconoce.
         if (rutas.miniatura != null && miniatura != null) {
             val tipoMiniatura = RutasStorage.contentTypeMiniatura(miniatura)
-            subirSiNoExiste(rutas.miniatura, miniatura, StorageMetadata.Builder().setContentType(tipoMiniatura).build())
+            subirSiNoExiste(
+                rutas.miniatura,
+                miniatura,
+                StorageMetadata.Builder()
+                    .setContentType(tipoMiniatura)
+                    .setCacheControl(CACHE_CONTROL)
+                    .build(),
+            )
         }
         rutas
     }
@@ -69,5 +82,6 @@ class FirebaseMedioRemoto(
 
     private companion object {
         const val MEDIOS = "medios"
+        const val CACHE_CONTROL = "public,max-age=31536000,immutable"
     }
 }
