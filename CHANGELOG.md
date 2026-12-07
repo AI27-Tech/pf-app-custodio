@@ -2,6 +2,25 @@
 
 Registro de cambios del proyecto Echo. Las entradas más recientes van primero.
 
+## 2026:12:07 13:31
+
+**Resumen:** Se agregaron índices de Room para las consultas calientes de medios e historial, con migración 6→7 y pruebas de base migrada y nueva.
+
+**Cambios:**
+- `medios`: índices `(reporteId, createdAtDevice)` y `(reporteId, estadoSubida, tieneSituacion)` para las lecturas por reporte, los conteos y la cola de subida.
+- `reportes`: índices `(custodioUid, ciclo, fechaLocal)` y `(custodioUid, fechaLocal)` para el historial, los pendientes de subida y las uniones con medios.
+- `EchoDatabase` pasa a versión 7. La migración crea los cuatro índices y conserva el manejo del índice único parcial manual.
+- Se agregó `MigracionIndicesConsultaTest`: verifica la migración 6→7 con datos y el índice parcial, la creación en una base nueva y el uso de cada índice en el plan de su consulta.
+
+**Verificación:** `./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin` en verde, con 308 pruebas unitarias.
+
+**Archivos modificados:**
+- `app/src/main/java/com/ai27/app/custodio/data/local/db/EchoDatabase.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/local/db/MedioEntity.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/local/db/ReporteEntity.kt`
+- `app/src/test/java/com/ai27/app/custodio/data/local/db/MigracionIndicesConsultaTest.kt`
+- `CHANGELOG.md`
+
 ## 2026:11:09 — Release: versión 1.0.4 (versionCode 5)
 
 **Resumen:** se sube la versión a **1.0.4 (versionCode 5)**, que reúne todo lo que está en `pf-appcus-d` desde el 1.0.3. **Evidencia en WebP a 1280 px**, con fotos de ~86 KB en la prueba contra ~480 KB antes. **`RevelarFoto`**: el obturador ya no decodifica y la foto se revela una sola vez fuera del hilo principal, lo que arregla el congelamiento de la cámara. **Red de seguridad en el worker**: nunca se sube una foto cruda. Además, telemetría `foto_revelada` y CI en GitHub Actions.

@@ -13,7 +13,7 @@ import com.ai27.app.custodio.data.repository.ETIQUETAS_SITUACION_IDS
 
 @Database(
     entities = [ReporteEntity::class, MedioEntity::class],
-    version = 6,
+    version = 7,
 )
 @ColumnTypeConverters(EtiquetasConverter::class)
 abstract class EchoDatabase : RoomDatabase() {
@@ -40,11 +40,11 @@ abstract class EchoDatabase : RoomDatabase() {
          * Room 3 no soporta índices parciales en @Entity/@Index (`androidx.room3.Index` no tiene
          * `where`), así que el invariante "un solo reporte ACTIVO por custodio" vive en SQL manual.
          *
-         * Pero la validación post-migración compara `indices` contra lo que declaran las entidades
-         * (vacío para `reportes`), y un índice sobrante la hace fallar con
+         * Pero la validación post-migración compara `indices` contra lo que declaran las entidades,
+         * y un índice sobrante la hace fallar con
          * "Migration didn't properly handle: reportes". Por eso cada migración **dropea** el índice
-         * al empezar —así la validación ve `indices = {}`— y `onOpen` lo recrea después de la
-         * validación (los callbacks corren posterior al migration+validation). Regresión cubierta en
+         * manual al empezar —así la validación solo ve los índices declarados— y `onOpen` lo recrea
+         * después de la validación (los callbacks corren posterior al migration+validation). Regresión cubierta en
          * `MigracionIndiceActivoTest`.
          */
         const val INDICE_UNICO_ACTIVO =
@@ -159,6 +159,33 @@ abstract class EchoDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Séptima migración: índices para las consultas de historial, cola y medios por reporte.
+         * El índice único parcial manual se dropea antes de la validación y `onOpen` lo recrea,
+         * igual que en las migraciones anteriores.
+         */
+        val MIGRACION_6_7 = object : Migration(6, 7) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(DROP_INDICE_UNICO_ACTIVO)
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_medios_reporteId_createdAtDevice` " +
+                        "ON `medios` (`reporteId`, `createdAtDevice`)",
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_medios_reporteId_estadoSubida_tieneSituacion` " +
+                        "ON `medios` (`reporteId`, `estadoSubida`, `tieneSituacion`)",
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reportes_custodioUid_ciclo_fechaLocal` " +
+                        "ON `reportes` (`custodioUid`, `ciclo`, `fechaLocal`)",
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reportes_custodioUid_fechaLocal` " +
+                        "ON `reportes` (`custodioUid`, `fechaLocal`)",
+                )
+            }
+        }
+
         fun crearBaseDatos(context: Context): EchoDatabase =
             crearBaseDatos(ruta = context.getDatabasePath(NOMBRE).absolutePath)
 
@@ -167,7 +194,14 @@ abstract class EchoDatabase : RoomDatabase() {
             Room.databaseBuilder(name = ruta) { EchoDatabase_Impl() }
                 .setDriver(BundledSQLiteDriver())
                 .addCallback(callback)
-                .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)
+                .addMigrations(
+                    MIGRACION_1_2,
+                    MIGRACION_2_3,
+                    MIGRACION_3_4,
+                    MIGRACION_4_5,
+                    MIGRACION_5_6,
+                    MIGRACION_6_7,
+                )
                 .build()
     }
 }
