@@ -2,9 +2,16 @@ package com.ai27.app.custodio.data.local.db
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
-@Entity(tableName = "reportes")
+@Entity(
+    tableName = "reportes",
+    indices = [
+        Index(value = ["custodioUid", "ciclo", "fechaLocal"]),
+        Index(value = ["custodioUid", "fechaLocal"]),
+    ],
+)
 data class ReporteEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "placas") val placas: String,
