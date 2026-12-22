@@ -2,6 +2,19 @@
 
 Registro de cambios del proyecto Echo. Las entradas más recientes van primero.
 
+## 2026:12:21 12:00
+
+**Resumen:** Se actualizó el README al estado real de `pf-appcus-d`: login por correo y contraseña, evidencia en WebP con `RevelarFoto`, etiquetado retirado, CI y ramas del flujo de promoción.
+
+**Cambios:**
+- Se reemplazó el estado de la fase de teléfono y SMS por el actual: versión 1.0.4, `minSdk 26`, `targetSdk` 37, Room versión 7.
+- Se reescribió la provisión de custodios (`correos_autorizados`, `provisionar.js custodios.csv`) y se delegó el detalle de analistas y reglas al README de `pf-infra-firebase`.
+- Se corrigió la sección de marca de agua (revelado único a WebP de 1280 px) y la verificación manual.
+
+**Archivos modificados:**
+- `README.md`
+- `CHANGELOG.md`
+
 ## 2026:12:07 13:31
 
 **Resumen:** Se agregaron índices de Room para las consultas calientes de medios e historial, con migración 6→7 y pruebas de base migrada y nueva.
