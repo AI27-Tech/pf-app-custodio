@@ -1,8 +1,14 @@
 package com.ai27.app.custodio.ui.navigation
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -15,6 +21,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
@@ -28,10 +36,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ai27.app.custodio.R
 import com.ai27.app.custodio.ui.ajustes.AjustesRoute
 import com.ai27.app.custodio.ui.captura.CapturaViewModel
 import com.ai27.app.custodio.ui.components.BarraNavegacion
+import com.ai27.app.custodio.ui.components.BotonSecundario
 import com.ai27.app.custodio.ui.components.DestinoInferior
+import com.ai27.app.custodio.ui.components.FranjaAviso
 import com.ai27.app.custodio.ui.historial.DetalleReporteRoute
 import com.ai27.app.custodio.ui.historial.HistorialRoute
 import com.ai27.app.custodio.ui.login.LoginRoute
@@ -154,21 +165,25 @@ fun AppNavHost() {
                     val viewModel: CapturaViewModel? = entradaViaje?.let { hiltViewModel(it) }
                     if (viewModel == null) return@composable
                     val estado by viewModel.uiState.collectAsState()
-                    ReporteScreen(
-                        estado = estado,
-                        conectado = rootViewModel.conectado.collectAsState().value,
-                        onPlacaCambio = viewModel::onPlacaCambio,
-                        onIniciarViaje = viewModel::iniciarViaje,
-                        onIrACaptura = { navController.navigate(Rutas.CAPTURA) { launchSingleTop = true } },
-                        onIrAAudio = { navController.navigate(Rutas.AUDIO) { launchSingleTop = true } },
-                        onIrAArchivos = { navController.navigate(Rutas.ARCHIVOS) { launchSingleTop = true } },
-                        onIrACierre = { navController.navigate(Rutas.CIERRE) { launchSingleTop = true } },
-                        onIrAPendientes = { navController.navigate(Rutas.PENDIENTES) { launchSingleTop = true } },
-                        onConsumirError = viewModel::consumirError,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding(),
-                    )
+                    val versionPublicada by rootViewModel.versionPublicada.collectAsState()
+                    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                        versionPublicada?.let { AvisoVersionNueva(tag = it) }
+                        ReporteScreen(
+                            estado = estado,
+                            conectado = rootViewModel.conectado.collectAsState().value,
+                            onPlacaCambio = viewModel::onPlacaCambio,
+                            onIniciarViaje = viewModel::iniciarViaje,
+                            onIrACaptura = { navController.navigate(Rutas.CAPTURA) { launchSingleTop = true } },
+                            onIrAAudio = { navController.navigate(Rutas.AUDIO) { launchSingleTop = true } },
+                            onIrAArchivos = { navController.navigate(Rutas.ARCHIVOS) { launchSingleTop = true } },
+                            onIrACierre = { navController.navigate(Rutas.CIERRE) { launchSingleTop = true } },
+                            onIrAPendientes = { navController.navigate(Rutas.PENDIENTES) { launchSingleTop = true } },
+                            onConsumirError = viewModel::consumirError,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        )
+                    }
                 }
 
                 composable(Rutas.CAPTURA) {
@@ -339,6 +354,34 @@ fun AppNavHost() {
                 CircularProgressIndicator()
             }
         }
+    }
+}
+
+/** Página de descarga del APK; enlaza al último release de GitHub (DEC-189). */
+private const val URL_DESCARGA_ECHO = "https://echo-app.ai27.com/"
+
+/**
+ * Aviso no bloqueante de versión nueva en la pestaña Reporte (DEC-189). La franja lleva el
+ * mensaje y el botón secundario abre la página de descarga en el navegador.
+ */
+@Composable
+private fun AvisoVersionNueva(tag: String) {
+    val context = LocalContext.current
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        FranjaAviso(texto = stringResource(R.string.version_nueva_aviso, tag))
+        BotonSecundario(
+            texto = stringResource(R.string.version_nueva_descargar),
+            onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_DESCARGA_ECHO)))
+                } catch (e: ActivityNotFoundException) {
+                    // Sin navegador no hay a dónde mandar; el aviso sigue a la vista.
+                }
+            },
+        )
     }
 }
 
