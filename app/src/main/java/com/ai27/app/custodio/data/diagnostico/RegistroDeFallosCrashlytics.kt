@@ -7,7 +7,9 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
  *
  * El `contexto` va como clave personalizada y no como parte del mensaje, para que la
  * consola agrupe por tipo de excepción y siga siendo posible filtrar por dónde ocurrió.
- * No se añade nada del custodio ni del reporte: la política de PII de S13 sigue vigente.
+ * Del custodio solo va su uid de Firebase, como `userId` de Crashlytics, que fija
+ * `EchoApplication` al resolverse la sesión (DEC-189). Nada más del custodio ni del reporte
+ * (ni correo ni teléfono): la política de PII de S13 sigue vigente para todo lo demás.
  */
 class RegistroDeFallosCrashlytics(
     private val crashlytics: FirebaseCrashlytics,

@@ -54,6 +54,9 @@ class FakeReporteRemoto(
         // reporte ACTIVO siempre tiene esperados=null (nace así y solo se fija al cerrar), y
         // la regla contadoresValidos.completoCoherente rechaza completo=true mientras esperados
         // sea null. La regla mira esperados, no el ciclo; aquí ACTIVO lo representa.
+        // Desde DEC-189 `FirebaseReporteRemoto` recalcula `completo` contra el servidor y ya
+        // no manda este caso; el fake sigue estricto a propósito para que los procesos no
+        // dependan de esa corrección (p. ej. la regresión de cierre de ReporteSyncProcesoTest).
         if (ciclos[reporteId] == Ciclo.ACTIVO && completo) {
             return Result.Failure(DominioError.PermisoDenegado)
         }

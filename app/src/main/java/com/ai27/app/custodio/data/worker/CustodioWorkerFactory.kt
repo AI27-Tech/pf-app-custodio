@@ -36,7 +36,7 @@ class CustodioWorkerFactory @Inject constructor(
             )
 
         WorkerSyncReporte::class.java.name ->
-            WorkerSyncReporte(appContext, workerParameters, procesoSync)
+            WorkerSyncReporte(appContext, workerParameters, procesoSync, registroDeFallos)
 
         else -> null
     }

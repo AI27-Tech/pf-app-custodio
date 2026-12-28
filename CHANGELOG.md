@@ -2,6 +2,40 @@
 
 Registro de cambios del proyecto Echo. Las entradas más recientes van primero.
 
+## 2026:12:28 14:05 — Release: versión 1.0.5 (versionCode 6)
+
+**Resumen:** se sube la versión a **1.0.5 (versionCode 6)** para cortar las escrituras que Firestore rechaza (~170k–250k al día) y para que los equipos sepan cuándo actualizar (DEC-189).
+
+**Cambios:**
+- `FirebaseReporteRemoto.actualizarContadores`: la decisión de qué escribir pasa a la función pura `contadoresAEscribir`, que usa lo que el servidor ya tiene. `completo` es false sin `mediosEsperados` o con ciclo `ACTIVO`; si no, `mediosSubidos == mediosEsperados`. `mediosSubidos` no pasa de los esperados y no retrocede; `subida` no retrocede de rango. Cuadra con `contadoresValidos` de `pf-infra-firebase/firestore.rules`. Antes `completo` era `local || previo` y mandaba `true` sobre reportes ACTIVO.
+- `WorkerSyncReporte`: un fallo permanente (p. ej. `PermisoDenegado`) falla de inmediato y se reporta a Crashlytics como `sync_reporte_permanente`; lo transitorio conserva el tope de `MAX_INTENTOS`.
+- Aviso de versión nueva: al arrancar, como mucho una vez al día, se lee el tag del último release público de GitHub. Si es mayor que la versión instalada, la pestaña Reporte muestra una franja y un botón que abre https://echo-app.ai27.com/. Cualquier fallo se ignora.
+- Crashlytics recibe el uid de Firebase del custodio (`setUserId`) al resolverse la sesión y se vacía al cerrarla. Ningún otro dato personal.
+
+**Verificación:** `./gradlew --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` en verde, con 320 pruebas unitarias y 0 fallos. Las pruebas nuevas de `ContadoresReporteTest` fallan 4 de 7 contra la lógica vieja. `WorkerSyncReporteTest` (instrumentada) compila; no se corrió en dispositivo.
+
+**Archivos modificados:**
+- `app/build.gradle.kts`
+- `app/src/main/java/com/ai27/app/custodio/EchoApplication.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/diagnostico/RegistroDeFallosCrashlytics.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/remote/ContadoresReporte.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/remote/FirebaseReporteRemoto.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/remote/ReporteRemoto.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/version/VersionNueva.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/version/VersionNuevaGitHub.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/worker/CustodioWorkerFactory.kt`
+- `app/src/main/java/com/ai27/app/custodio/data/worker/WorkerSyncReporte.kt`
+- `app/src/main/java/com/ai27/app/custodio/di/VersionModule.kt`
+- `app/src/main/java/com/ai27/app/custodio/ui/navigation/AppNavHost.kt`
+- `app/src/main/java/com/ai27/app/custodio/ui/navigation/RootViewModel.kt`
+- `app/src/main/res/values/strings.xml`
+- `app/src/test/java/com/ai27/app/custodio/data/pipeline/FakesPipeline.kt`
+- `app/src/test/java/com/ai27/app/custodio/data/remote/ContadoresReporteTest.kt`
+- `app/src/test/java/com/ai27/app/custodio/data/version/VersionNuevaTest.kt`
+- `app/src/test/java/com/ai27/app/custodio/ui/navigation/RootViewModelTest.kt`
+- `app/src/androidTest/java/com/ai27/app/custodio/data/worker/WorkerSyncReporteTest.kt`
+- `CHANGELOG.md`
+
 ## 2026:12:21 12:00
 
 **Resumen:** Se actualizó el README al estado real de `pf-appcus-d`: login por correo y contraseña, evidencia en WebP con `RevelarFoto`, etiquetado retirado, CI y ramas del flujo de promoción.
