@@ -12,6 +12,7 @@ GENERIC_RULES.md contains reusable working rules. This file adds the project's A
 
 - Build debug APK: `./gradlew assembleDebug`
 - Build release APK (firmado): `./gradlew assembleRelease`
+- **Publicar una versión a los custodios: seguir `docs/RELEASE.md` paso por paso** (build desde `pf-appcus-m`, misma firma que el release anterior, prueba en teléfono, dos archivos en el release y notas con la plantilla de la v1.0.4).
 - Unit tests (JUnit4, no device needed): `./gradlew testDebugUnitTest`
   - Single test: `./gradlew testDebugUnitTest --tests "com.ai27.app.custodio.ExampleUnitTest"`
 - Instrumented / Compose UI tests (need emulator or connected device): `./gradlew connectedDebugAndroidTest`
