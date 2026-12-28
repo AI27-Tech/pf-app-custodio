@@ -6,34 +6,27 @@ Para el diseño, el contrato de datos y el roadmap completo: `docs/PLAN.md`.
 
 ## Estado
 
-- B1 andamiaje, B2 dominio + persistencia local, B3 captura, B4 autenticación, B5 pipeline de subida (reglas de seguridad validadas con el Emulator Suite), B6 historial/estados y B7 release/documentación: completados según `docs/PLAN.md` §9.
-- **Carril A (consola de Firebase) cerrado.** Al 2026-09-25: servicios habilitados, reglas e índices desplegados a producción, allowlist poblada, y el candado real `beforeCreate` **desplegado y activo** tras el upgrade a Identity Platform (GCIP). La app ya puede repartirse al campo. Detalle y matices abajo, en "Estado de producción".
+- Versión **1.0.4** (`versionCode 5`, `app/build.gradle.kts`). `minSdk 26`, `targetSdk` y `compileSdk` 37.
+- Fases B1 a B7 completadas según `docs/PLAN.md` §9. Los cambios posteriores (correo + contraseña, retiro del etiquetado, WebP y `RevelarFoto`, índices de Room) están en `CHANGELOG.md`.
+- Ramas: `pf-appcus-d` (integración), `pf-appcus-q` y `pf-appcus-m`. El trabajo entra por PR hacia `-d`; los PR de promoción `-d → -q` y `-q → -m` los abre `.github/workflows/promotion-pr-dq.yml` y `promotion-pr-qm.yml`.
+- CI (`.github/workflows/ci.yml`): en cada PR y push a las tres ramas corre `testDebugUnitTest` y compila `assembleDebug` y `assembleDebugAndroidTest`. No corre las pruebas instrumentadas ni construye el release.
+- Stack: Kotlin 2.3, Jetpack Compose (Material3), Hilt, Room 3 (esquema versión 7), WorkManager, CameraX y Firebase (Auth, Firestore, Storage, Crashlytics, Analytics). Versiones en `gradle/libs.versions.toml`.
 
-## Estado de producción (2026-09-25)
+## Cómo funciona hoy
 
-El carril A quedó cerrado en esta fecha. Lo verificado en el proyecto real
-(`custodio-906e7268`) durante el despliegue:
+- **Identidad:** el custodio inicia sesión con **correo + contraseña** (`signInWithEmailAndPassword`). Después de autenticar, la app comprueba que exista el documento `correos_autorizados/{correo en minúsculas}`; si no existe, cierra la sesión. El teléfono ya no es llave de acceso.
+- **Captura:** foto y nota de voz con GPS por archivo. No hay etiquetado ni candado por situación: el archivo se encola para subir en cuanto termina el GPS (o su timeout de 8 s). El cierre del viaje admite un comentario.
+- **Fotos:** el obturador copia el JPEG crudo sin decodificar y `RevelarFoto` lo revela una sola vez fuera del hilo principal: marca de agua y WebP con lado largo máximo de 1280 px. El worker de subida nunca sube una foto cruda: si encuentra una con más de 20 s de captura, la revela sin mapa antes de subirla.
+- **Subida:** WorkManager con reintentos. Los repositorios de Firestore y Storage son idempotentes y la cola global se ve en Pendientes.
+- **Firebase:** proyecto `custodio-906e7268` (`app/google-services.json`, versionado a propósito: no es un secreto). Las reglas, las funciones y el aprovisionamiento viven en `../pf-infra-firebase`.
 
-- **Identity Platform (GCIP) habilitado** (upgrade irreversible): `subtype: IDENTITY_PLATFORM`.
-- **Reglas de Firestore y Storage desplegadas** con el modelo nuevo de allowlist.
-- **Índices de Firestore desplegados.**
-- **Allowlist poblada** en `telefonos_autorizados/{e164}` (aprovisionamiento con Admin SDK);
-  el documento legado `config/telefonos` quedó eliminado.
-- **`beforeCreate` (`bloquearTelefonoNoAutorizado`) desplegado y con el trigger registrado.**
-  Ya no está inerte: es un control de servidor. Un intento de alta con un número no
-  autorizado se rechaza en el backend (el sign-up por teléfono desde el cliente está
-  restringido a administradores — diseño A: las cuentas nacen solo del aprovisionamiento).
+## Estado de producción
 
-Pendientes menores (no bloquean el reparto):
+La autorización vive en `pf-infra-firebase` (reglas, función `beforeCreate` de Identity Platform y aprovisionamiento). El estado vigente de las reglas, la función y las cuentas está en el README y en `DESPLIEGUE-PROD-CHECKLIST.md` de ese repo. Del lado de la app:
 
-- **`config/analistas`** debe poblarse en producción para que el panel del analista lea
-  (script `../pf-infra-firebase/provision/analistas.js`). No afecta a la app de custodio.
-- **Catálogo de etiquetas (R4):** los valores sembrados siguen siendo provisionales; se
-  sustituyen por los reales sin recompilar (es dato en `catalogos/etiquetas`).
-- **Seed del emulador** desactualizado al modelo viejo; se regenera en infra para pruebas
-  locales (no afecta producción).
-- **Verificación manual en dispositivo** del ciclo completo (ver el final de este README):
-  conviene correrla antes del reparto amplio.
+- **Catálogo de etiquetas:** `catalogos/etiquetas` sigue en el contrato de datos, pero el etiquetado está retirado del flujo de captura (`docs/PLAN_RETIRO_ETIQUETADO.md`). El código quedó comentado, no borrado.
+- **Panel del analista:** lo atiende `pf-web-frontend-analist-panel`; sus perfiles se dan de alta en infra (`provision/perfiles.js`, colección `acceso_panel`).
+- **Pendiente manual (GA4):** registrar los parámetros de `foto_revelada` como dimensiones y métricas personalizadas.
 
 ## Build y verificación
 
@@ -87,58 +80,28 @@ Para correr una sola clase:
 
 ## Provisión de equipos y cuentas
 
-### Referencia del carril A (consola Firebase, `custodio-906e7268`) — ya ejecutado
+El backend (reglas, funciones y aprovisionamiento) vive en `../pf-infra-firebase`; su README es la fuente del procedimiento completo. Aquí solo lo que toca a esta app.
 
-> Estos pasos ya se realizaron (carril A cerrado el 2026-09-25); se conservan como
-> referencia para reprovisionar o para levantar un proyecto nuevo. El estado actual está
-> arriba en "Estado de producción".
+### Alta y baja de custodios
 
-1. **A1 — Habilitar servicios:** Authentication (**phone sign-in**), Firestore en modo producción y Storage. El proyecto Firebase al que apunta la app lo define `app/google-services.json`. El SMS OTP exige el plan **Blaze** (Identity Platform): en Spark el emulador sirve para probar el flujo completo, pero los SMS reales no salen.
-2. **A3 — Desplegar reglas de seguridad** (`docs/PLAN.md` §5.3):
+La identidad del custodio es su **correo + contraseña**. Las cuentas **solo nacen del aprovisionamiento** con Admin SDK: la app no crea cuentas, solo autentica las existentes, y el alta por cliente está restringida a administradores en Identity Platform.
 
-   ```bash
-   cd ../pf-infra-firebase && firebase deploy --only firestore,storage
-   ```
-
-   Se validan localmente antes con `npm test` (Emulator Suite, sin tocar la consola).
-3. **A4 — Cargar el catálogo de etiquetas** (PLAN §3.1). El gancho remoto está en la app: `catalogos/etiquetas` → campo `valores` (`[{ id, nombre, categoria, orden, activo }]`, `categoria ∈ SITUACION|EVIDENCIA`); se cachea por la persistencia de Firestore y la app cae al catálogo empaquetado si la lectura falla o el doc está malformado. El seed idempotente de `provisionar.js` lo siembra con el vocabulario provisional:
-
-   ```bash
-   cd ../pf-infra-firebase/provision && node provisionar.js telefonos.csv
-   ```
-
-   **Sin esto no hay etiquetas que elegir al capturar** (los valores provisionales al final hay que sustituirlos por los reales derivados del tráfico del grupo, R4). Cambiar el doc no requiere recompilar ni publicar APK.
-
-### Alta y baja de custodios (teléfono)
-
-La identidad del custodio es su **número de teléfono verificado por SMS** (PHONE_AUTH_PLAN): sin correo ni PIN. Las altas/bajas son manuales por diseño (37 personas; `docs/PLAN.md` §2, E5).
-
-- **Alta:** correr el aprovisionamiento (Admin SDK), idempotente — crea la cuenta de Authentication por teléfono y escribe un documento por número en la colección `telefonos_autorizados` (id = E.164, prefijo +52):
+- **Alta:** llenar `provision/custodios.csv` (columnas `correo,contrasena,nombre,telefono`; el real no se versiona, hay un `custodios.example.csv`) y correr el script, que es idempotente. Crea la cuenta de Authentication, el directorio `usuarios/{uid}` y la allowlist `correos_autorizados/{correo}`:
 
   ```bash
   export GOOGLE_APPLICATION_CREDENTIALS="$HOME/custodio-service-account.json"   # gitignored
-  cd ../pf-infra-firebase/provision && node provisionar.js telefonos.csv
+  export GOOGLE_CLOUD_PROJECT=custodio-906e7268
+  cd ../pf-infra-firebase/provision && node provisionar.js custodios.csv
   ```
 
-- **Baja:** borrar el documento del número en `telefonos_autorizados` (Firestore) y revocar la cuenta en Authentication. Los documentos ya subidos no se tocan (inmutabilidad, §6.1).
-- La app **solo puede leer el documento de su propio número**: la regla `telefonos_autorizados/{e164}` exige `request.auth.token.phone_number == e164`, así que nadie puede enumerar la lista. Ojo: omitting un número en el CSV **no** lo da de baja —hay que borrar su documento.
-- El **candado real** en producción es la función `beforeCreate` (`../pf-infra-firebase/functions`): autoriza únicamente teléfonos de la allowlist. **Desplegada y activa desde el 2026-09-25** (tras el upgrade a Identity Platform/GCIP): un alta con un número no autorizado se rechaza en el backend. El sign-up por teléfono desde el cliente está restringido a administradores, así que las cuentas nacen solo del aprovisionamiento (diseño A). Runbook: `../pf-infra-firebase/functions/DESPLIEGUE.md`.
-- En el **emulador** no hay SMS reales: el Auth emulator simula el envío y la verificación. Para que el login pase hace falta el documento del número de demostración `+525544880512` en `telefonos_autorizados` (crea una cuenta con el Auth emulator + escribe el documento por REST en la Emulator UI). El seed (`../pf-infra-firebase/seed`) es una exportación del modelo viejo (`config/telefonos`): **no** sirve para este paso, hay que re-exportarlo en infra.
+  Poner el correo solo en la allowlist no basta: sin cuenta de Authentication no puede entrar.
+- **Baja:** borrar el documento del correo en `correos_autorizados` (Firestore) y revocar la cuenta en Authentication. Quitar el correo del CSV no lo da de baja. Los documentos ya subidos no se tocan.
+- **Candado en el servidor:** la función `bloquearCorreoNoAutorizado` (`user.beforeCreate`, en `../pf-infra-firebase/functions`) rechaza altas de correos fuera de la allowlist. Runbook: `../pf-infra-firebase/functions/DESPLIEGUE.md`.
+- **Emulador:** el Auth emulator no envía correos reales. Para iniciar sesión hay que tener la cuenta y su documento en `correos_autorizados`; el seed (`../pf-infra-firebase/seed`) y su procedimiento están en el README de infra.
 
-### Alta de analistas (panel web, solo lectura)
+### Analistas y clientes del panel
 
-El analista es quien tiene su **correo** en `config/analistas.correos` (Firestore). No hay custom claims: agregar un analista es añadir su correo a esa lista. El panel (otra app, separada) lee todo de Firestore y Storage; no escribe nada.
-
-- **Producción:** Consola Firebase → Firestore → documento `config/analistas` → editar el arreglo `correos` y añadir el correo exacto (los correos se guardan en minúsculas). Aplica de inmediato, sin redesplegar reglas.
-- **Emulador:** en la Emulator UI (`http://127.0.0.1:4000/firestore`) sobre `config/analistas.correos`, o por REST con el token de dueño:
-
-  ```bash
-  curl -X PATCH "http://127.0.0.1:8080/v1/projects/custodio-906e7268/databases/(default)/documents/config/analistas?updateMask.fieldPaths=correos" \
-       -H "Authorization: Bearer owner" \
-       -d '{"fields":{"correos":{"arrayValue":{"values":[{"stringValue":"ana@ai27.mx"}]}}}}'
-  ```
-
-- La cuenta del analista debe existir en Authentication con ESE correo (en producción se crea igual que un custodio). Si el correo no está en la lista, el panel no ve nada.
+El panel web los resuelve con el perfil `acceso_panel/{correo}` que escribe `provision/perfiles.js` en infra (`config/analistas.correos` queda como respaldo mientras dure la transición). No se administran desde esta app.
 
 ### Instalación en equipos (sideload)
 
@@ -160,7 +123,7 @@ La firma vive en `app/keystore/release.jks` con sus contraseñas en `keystore.pr
 - **Respaldo obligatorio:** copiar `app/keystore/release.jks` y `keystore.properties` fuera del repo (gestor de secretos o caja fuerte) y anotar quién los custodia.
 - Si se pierden, cualquier APK nuevo firmado con otra llave no podrá pisotear una instalación previa: habría que desinstalar y perder lo que haya en cola sin subir.
 - No se suben al repo ni al CI mientras no exista un mecanismo seguro de secretos.
-- **El cert actual es `CN=Echo, OU=AI27, O=AI27, L=CDMX, ST=CDMX, C=MX`** (alias `echo`), regenerado el 2026-09-25 con las mismas contraseñas, algoritmo y vigencia que el anterior (`CN=App Custodio`). Se hizo porque en ese momento **todavía no había ningún equipo en campo**. En cuanto el primer APK llegue a uno, el keystore queda congelado: cambiarlo obligaría a reinstalar y perder la cola local de evidencia.
+- **El cert actual es `CN=Echo, OU=AI27, O=AI27, L=CDMX, ST=CDMX, C=MX`** (alias `echo`), regenerado el 2026-09-25 con las mismas contraseñas, algoritmo y vigencia que el anterior (`CN=App Custodio`). Se hizo porque en ese momento no había ningún equipo en campo. Desde que las versiones 1.0.x se instalan en equipos, el keystore está congelado: cambiarlo obligaría a reinstalar y perder la cola local de evidencia.
 
 ### App Distribution
 
@@ -173,19 +136,20 @@ firebase appdistribution:distribute app/build/outputs/apk/release/app-release.ap
   --release-notes "Cambios de esta versión"
 ```
 
-Flujo sugerido: grupo `testers` (verificación) primero y grupo `campo` (los 37 custodios) cuando el reporte de prueba esté aprobado. Las notas de versión van en español (México).
+Flujo sugerido: grupo `testers` (verificación) primero y grupo `campo` (los custodios) cuando el reporte de prueba esté aprobado. Las notas de versión van en español (México).
 
 ## Marca de agua en fotos
 
-Cada foto de evidencia se graba con una marca de agua **irreversible** sobre el JPEG: fecha y
+Cada foto de evidencia se graba con una marca de agua **irreversible** sobre la imagen (WebP final): fecha y
 hora de captura (arriba-izquierda, `YYYY/MM/DD HH:MM:SS` en **hora local del dispositivo**),
 coordenadas GPS en grados decimales (abajo-derecha) y un snapshot del mapa del punto
 (abajo-izquierda). Solo las fotos se marcan; el audio no. El diseño completo está en
 `docs/PLAN_MARCA_DE_AGUA.md`.
 
-La marca se compone **en segundo plano**, después de que el GPS resuelve: el obturador sigue
-siendo inmediato, se guarda un original limpio y luego se reescribe ese mismo archivo ya
-estampado antes de encolar la subida. La miniatura de 320 px queda limpia.
+La marca se compone **en segundo plano** dentro de `RevelarFoto`, después de que el GPS resuelve
+(o vence su timeout de 8 s): el obturador solo guarda el JPEG crudo, sin decodificar, y el revelado
+lo reemplaza una sola vez por el WebP de 1280 px ya estampado antes de encolar la subida. La
+miniatura de 320 px sale limpia, sin marca. Detalle: `docs/PLAN_REVELAR_FOTO.md`.
 
 ### Alta de la API key de Google Maps (paso humano)
 
@@ -206,13 +170,13 @@ pasa en campo sin conectividad: el mapa se omite y el resto se graba igual).
 
 ## Crashlytics
 
-Integrado desde B7: plugin de Gradle aplicado y SDK inicializado en `AppCustodioApplication`. La recolección está explícitamente habilitada en el manifest. Con el proyecto de producción ya configurado (carril A cerrado, 2026-09-25), el reporte de crashes queda operativo. Nota: con R8 apagado no hay archivo de mapping, así que las trazas no vienen desofuscadas (es aceptable con el código sin ofuscar).
+Plugin de Gradle aplicado y SDK inicializado en `AppCustodioApplication`; la recolección está habilitada de forma explícita en el manifest. Nota: con R8 apagado no hay archivo de mapping, así que las trazas no vienen desofuscadas (es aceptable con el código sin ofuscar).
 
 ## Verificación manual del ciclo completo
 
-Con un equipo real (producción ya disponible, carril A cerrado):
+Con un equipo real y una cuenta de custodio aprovisionada:
 
-1. Iniciar sesión, crear un viaje por placa y capturar foto/audio con GPS.
+1. Iniciar sesión con correo y contraseña, crear un viaje por número económico y capturar foto/audio con GPS.
 2. Cerrar el viaje y comprobar que aparece en Historial (y su detalle en solo lectura).
 3. Descartar otro viaje con motivo y verificar que se sincroniza y que no sube evidencia nueva.
 4. En modo avión: capturar, recuperar red y ver cómo la cola sube sola; reintentar manualmente una celda FALLIDA.
@@ -221,4 +185,4 @@ Con un equipo real (producción ya disponible, carril A cerrado):
    - Con red + permiso de ubicación → fecha (arriba-izq) + coordenadas (abajo-der) + mapa (abajo-izq).
    - Sin permiso de ubicación → solo fecha.
    - Con permiso pero en modo avión → fecha + coordenadas, sin mapa.
-   Confirmar además que la miniatura de la rejilla queda **sin** marca y que el obturador no se demora.
+   Confirmar además que la miniatura de la rejilla queda **sin** marca, que el obturador no se demora y que la foto subida es WebP (`image/webp`).
