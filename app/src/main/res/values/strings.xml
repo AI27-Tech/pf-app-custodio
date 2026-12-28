@@ -143,6 +143,8 @@
     <string name="reporte_limite_alcanzado">Alcanzaste el límite de 50 evidencias por reporte.</string>
     <string name="reporte_unidad_escoltada">UNIDAD ESCOLTADA</string>
     <string name="reporte_en_curso">EN CURSO</string>
+    <string name="version_nueva_aviso">Hay una versión nueva de Echo (%1$s). Descárgala e instálala para seguir enviando bien tus evidencias.</string>
+    <string name="version_nueva_descargar">Descargar versión nueva</string>
     <!-- U15: el encabezado del reporte abierto destaca cuántas faltan por enviar -->
     <plurals name="reporte_faltan_subir">
         <item quantity="one">Falta %1$d por enviar</item>

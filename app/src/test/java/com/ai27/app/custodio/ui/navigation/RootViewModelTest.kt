@@ -2,6 +2,7 @@ package com.ai27.app.custodio.ui.navigation
 
 import com.ai27.app.custodio.FakeReporteRepository
 import com.ai27.app.custodio.FakeSesionRepositorio
+import com.ai27.app.custodio.data.version.VersionNueva
 import com.ai27.app.custodio.domain.conectividad.FakeConectividadMonitor
 import com.ai27.app.custodio.domain.model.Custodio
 import com.ai27.app.custodio.domain.usecase.CrearReporte
@@ -18,6 +19,9 @@ class RootViewModelTest {
         sesionRepositorio = FakeSesionRepositorio(custodio),
         conectividadMonitor = FakeConectividadMonitor(),
         reporteRepository = reportes,
+        versionNueva = object : VersionNueva {
+            override suspend fun buscar(): String? = null
+        },
     )
 
     @Test

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ai27.app.custodio.domain.model.Custodio
 import com.ai27.app.custodio.data.conectividad.ConectividadMonitor
+import com.ai27.app.custodio.data.version.VersionNueva
 import com.ai27.app.custodio.domain.repository.ReporteRepository
 import com.ai27.app.custodio.domain.repository.SesionRepositorio
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -25,7 +27,20 @@ class RootViewModel @Inject constructor(
     sesionRepositorio: SesionRepositorio,
     conectividadMonitor: ConectividadMonitor,
     private val reporteRepository: ReporteRepository,
+    versionNueva: VersionNueva,
 ) : ViewModel() {
+
+    /**
+     * Tag de una versión publicada más nueva que la instalada, o `null` (DEC-189). Se busca
+     * una sola vez por proceso, al primer suscriptor; la implementación limita la red a una
+     * consulta por día.
+     */
+    val versionPublicada: StateFlow<String?> = flow { emit(versionNueva.buscar()) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Lazily,
+            initialValue = null,
+        )
 
     // U9: la conectividad es TRI-ESTADO. `null` = aún desconocida: afirmar "conectado"
     // en el arranque (initialValue = true) hacía que las pantallas empezaran sin la franja
