@@ -20,17 +20,6 @@ class FirebaseReporteRemoto(
     private val firestore: FirebaseFirestore,
 ) : ReporteRemoto {
 
-    /** Orden de avance del rango de `subida`: once COMPLETA, nunca se retrocede. */
-    private fun rangoSubida(estado: EstadoSubida): Int = when (estado) {
-        EstadoSubida.PENDIENTE -> 0
-        EstadoSubida.EN_PROGRESO -> 1
-        EstadoSubida.FALLIDA -> 2
-        EstadoSubida.COMPLETA -> 3
-    }
-
-    private fun maxRango(anterior: EstadoSubida?, nuevo: EstadoSubida): EstadoSubida =
-        if (anterior != null && rangoSubida(anterior) > rangoSubida(nuevo)) anterior else nuevo
-
     override suspend fun obtenerCiclo(reporteId: String): Result<Ciclo?> = ejecutarRemoto {
         val doc = firestore.collection(REPORTES).document(reporteId).get().await()
         if (doc.exists()) {
@@ -69,10 +58,11 @@ class FirebaseReporteRemoto(
         // Transacción de lectura+escritura con merge monótono (hallazgo C3): los medios
         // suben en paralelo (unique work por medio) y una escritura absoluta sin
         // transacción perdía la que llegara antes — `mediosSubidos` retrocedía y
-        // `completo` quedaba en false para siempre (C1). Aquí nada de estas tres un puede
-        // retroceder: subida solo avanza de rango, mediosSubidos toma el máximo y
-        // completo es un OR con el valor anterior. Solo se escriben estas tres llaves:
-        // es lo que las reglas permiten avanzar en un reporte CERRADO.
+        // `completo` quedaba en false para siempre (C1). Qué escribir lo decide
+        // `contadoresAEscribir` con lo leído del servidor: subida y mediosSubidos no
+        // retroceden y `completo` se recalcula contra los esperados del servidor, no con
+        // el `completo` local (DEC-189). Solo se escriben estas tres llaves: es lo que las
+        // reglas permiten avanzar en un reporte CERRADO.
         val ref = firestore.collection(REPORTES).document(reporteId)
         val transaccion: Task<Unit> = firestore.runTransaction(Transaction.Function<Unit> { transaccion ->
             val ancla = transaccion.get(ref)
@@ -82,16 +72,22 @@ class FirebaseReporteRemoto(
                     FirebaseFirestoreException.Code.NOT_FOUND,
                 )
             }
-            val anterior: EstadoSubida? = ancla.getString("subida")
-                ?.let { runCatching { EstadoSubida.valueOf(it) }.getOrNull() }
-            val mediosPrevios = (ancla.getLong("mediosSubidos") ?: 0L).toInt()
-            val completoPrevio = ancla.getBoolean("completo") ?: false
+            val contadores = contadoresAEscribir(
+                cicloServidor = ancla.getString("ciclo")
+                    ?.let { runCatching { Ciclo.valueOf(it) }.getOrNull() },
+                subidaPrevia = ancla.getString("subida")
+                    ?.let { runCatching { EstadoSubida.valueOf(it) }.getOrNull() },
+                mediosSubidosPrevios = (ancla.getLong("mediosSubidos") ?: 0L).toInt(),
+                mediosEsperadosServidor = ancla.getLong("mediosEsperados")?.toInt(),
+                estadoLocal = estado,
+                mediosSubidosLocal = mediosSubidos,
+            )
             transaccion.update(
                 ref,
                 mapOf(
-                    "subida" to maxRango(anterior, estado).name,
-                    "mediosSubidos" to maxOf(mediosSubidos, mediosPrevios),
-                    "completo" to (completo || completoPrevio),
+                    "subida" to contadores.subida.name,
+                    "mediosSubidos" to contadores.mediosSubidos,
+                    "completo" to contadores.completo,
                 ),
             )
             Unit
