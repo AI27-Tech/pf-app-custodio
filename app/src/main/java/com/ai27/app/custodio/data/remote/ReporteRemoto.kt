@@ -14,6 +14,11 @@ interface ReporteRemoto {
     suspend fun crear(reporte: Reporte): Result<Unit>
     suspend fun cerrar(reporte: Reporte): Result<Unit>
     suspend fun descartar(reporte: Reporte): Result<Unit>
+
+    /**
+     * Avanza `subida`/`mediosSubidos`/`completo`. El [completo] local es una pista: la
+     * implementación de Firebase lo recalcula contra lo que tiene el servidor (DEC-189).
+     */
     suspend fun actualizarContadores(
         reporteId: String,
         estado: EstadoSubida,
