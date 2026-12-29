@@ -2,6 +2,20 @@
 
 Registro de cambios del proyecto Echo. Las entradas más recientes van primero.
 
+## 2026:12:28 16:55 — Procedimiento de release
+
+**Resumen:** el procedimiento para publicar una versión queda escrito como regla en `docs/RELEASE.md`, con la plantilla de notas de la v1.0.4. Se agrega un archivo de nombre fijo (`echo-prod.apk`) a cada release para que https://echo-app.ai27.com/ apunte siempre al último sin tocar la redirección.
+
+**Cambios:**
+- `docs/RELEASE.md` (nuevo): build desde una copia limpia de `pf-appcus-m`, verificación del certificado de firma contra el release anterior, prueba en teléfono como actualización, tag y release con dos archivos (`echo-prod-vX.Y.Z-vcN.apk` y `echo-prod.apk`), notas con plantilla y comprobación del enlace público.
+- `AGENTS.md` y `README.md`: apuntan a `docs/RELEASE.md`.
+
+**Archivos modificados:**
+- `docs/RELEASE.md`
+- `AGENTS.md`
+- `README.md`
+- `CHANGELOG.md`
+
 ## 2026:12:28 14:05 — Release: versión 1.0.5 (versionCode 6)
 
 **Resumen:** se sube la versión a **1.0.5 (versionCode 6)** para cortar las escrituras que Firestore rechaza (~170k–250k al día) y para que los equipos sepan cuándo actualizar (DEC-189).

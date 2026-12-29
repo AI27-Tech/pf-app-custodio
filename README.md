@@ -105,6 +105,8 @@ El panel web los resuelve con el perfil `acceso_panel/{correo}` que escribe `pro
 
 ### Instalación en equipos (sideload)
 
+Cada versión que llega a los custodios se publica con **[`docs/RELEASE.md`](docs/RELEASE.md)**: build desde `pf-appcus-m`, verificación de la firma, prueba en teléfono, release de GitHub con notas y enlace https://echo-app.ai27.com/. Lo de abajo es la instalación manual en un equipo.
+
 1. Construir el APK firmado de release:
 
    ```bash
